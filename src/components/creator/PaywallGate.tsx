@@ -34,6 +34,29 @@ export function PaywallGate({ hiddenCount, creatorName, creatorId }: PaywallGate
   const [email, setEmail] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [mode, setMode] = useState<'unlock' | 'restore'>('unlock')
+  const [restoreEmail, setRestoreEmail] = useState('')
+  const [restoreLoading, setRestoreLoading] = useState(false)
+  const [restoreError, setRestoreError] = useState<string | null>(null)
+
+  async function handleRestore(e: React.FormEvent) {
+    e.preventDefault()
+    if (!restoreEmail.trim()) return
+    setRestoreLoading(true)
+    setRestoreError(null)
+    const res = await fetch('/api/razorpay/restore', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: restoreEmail, creatorId }),
+    })
+    const result = await res.json()
+    if (result.ok) {
+      window.location.reload()
+    } else {
+      setRestoreError(result.error ?? 'Something went wrong.')
+      setRestoreLoading(false)
+    }
+  }
 
   async function handleUnlock(e: React.FormEvent) {
     e.preventDefault()
@@ -123,26 +146,65 @@ export function PaywallGate({ hiddenCount, creatorName, creatorId }: PaywallGate
         <p className="mb-3 text-xs text-muted-foreground">
           Unlock {creatorName}&apos;s full brand history + pricing tier
         </p>
-        <form onSubmit={handleUnlock} className="flex w-full max-w-xs flex-col items-center gap-2 px-4">
-          <input
-            required
-            type="email"
-            value={email}
-            onChange={e => setEmail(e.target.value)}
-            placeholder="your@email.com"
-            className="w-full rounded-lg border border-border bg-background px-3 py-2 text-xs outline-none focus:border-brand-400 transition-colors"
-          />
-          {error && <p className="text-xs text-red-500">{error}</p>}
-          <button
-            type="submit"
-            disabled={loading}
-            className="flex w-full items-center justify-center gap-2 rounded-lg bg-brand-600 px-5 py-2 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-70 transition-colors shadow-sm"
-          >
-            {loading && <Loader2 className="size-3.5 animate-spin" />}
-            Unlock Full Profile · ₹499
-          </button>
-        </form>
-        <p className="mt-2 text-[10px] text-muted-foreground">One-time payment · Restore access via email anytime</p>
+
+        {mode === 'unlock' ? (
+          <form onSubmit={handleUnlock} className="flex w-full max-w-xs flex-col items-center gap-2 px-4">
+            <input
+              required
+              type="email"
+              value={email}
+              onChange={e => setEmail(e.target.value)}
+              placeholder="your@email.com"
+              className="w-full rounded-lg border border-border bg-background px-3 py-2 text-xs outline-none focus:border-brand-400 transition-colors"
+            />
+            {error && <p className="text-xs text-red-500">{error}</p>}
+            <button
+              type="submit"
+              disabled={loading}
+              className="flex w-full items-center justify-center gap-2 rounded-lg bg-brand-600 px-5 py-2 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-70 transition-colors shadow-sm"
+            >
+              {loading && <Loader2 className="size-3.5 animate-spin" />}
+              Unlock Full Profile · ₹499
+            </button>
+            <button
+              type="button"
+              onClick={() => setMode('restore')}
+              className="text-[11px] text-muted-foreground hover:text-brand-600 transition-colors"
+            >
+              Already paid? Restore access →
+            </button>
+          </form>
+        ) : (
+          <form onSubmit={handleRestore} className="flex w-full max-w-xs flex-col items-center gap-2 px-4">
+            <p className="text-xs font-medium">Enter the email you paid with</p>
+            <input
+              required
+              type="email"
+              value={restoreEmail}
+              onChange={e => setRestoreEmail(e.target.value)}
+              placeholder="your@email.com"
+              className="w-full rounded-lg border border-border bg-background px-3 py-2 text-xs outline-none focus:border-brand-400 transition-colors"
+            />
+            {restoreError && <p className="text-xs text-red-500">{restoreError}</p>}
+            <button
+              type="submit"
+              disabled={restoreLoading}
+              className="flex w-full items-center justify-center gap-2 rounded-lg bg-brand-600 px-5 py-2 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-70 transition-colors shadow-sm"
+            >
+              {restoreLoading && <Loader2 className="size-3.5 animate-spin" />}
+              Restore Access
+            </button>
+            <button
+              type="button"
+              onClick={() => { setMode('unlock'); setRestoreError(null) }}
+              className="text-[11px] text-muted-foreground hover:text-brand-600 transition-colors"
+            >
+              ← Back
+            </button>
+          </form>
+        )}
+
+        <p className="mt-2 text-[10px] text-muted-foreground">One-time payment · Instant access</p>
       </div>
     </div>
   )
