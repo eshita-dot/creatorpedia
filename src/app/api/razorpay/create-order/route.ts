@@ -1,14 +1,29 @@
 import { NextRequest, NextResponse } from 'next/server'
 import Razorpay from 'razorpay'
+import { cookies } from 'next/headers'
+import crypto from 'crypto'
 
 const razorpay = new Razorpay({
   key_id: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID!,
   key_secret: process.env.RAZORPAY_KEY_SECRET!,
 })
 
+const DEVICE_COOKIE = 'crp_device'
+
 export async function POST(req: NextRequest) {
   try {
     const { creatorId } = await req.json()
+
+    const cookieStore = await cookies()
+    if (!cookieStore.get(DEVICE_COOKIE)?.value) {
+      cookieStore.set(DEVICE_COOKIE, crypto.randomBytes(32).toString('hex'), {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: 'lax',
+        maxAge: 60 * 60 * 24 * 730,
+        path: '/',
+      })
+    }
 
     const order = await razorpay.orders.create({
       amount: 49900, // ₹499 in paise

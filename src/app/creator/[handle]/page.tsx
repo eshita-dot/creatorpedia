@@ -27,6 +27,7 @@ function YtIcon() {
 
 import { cookies } from 'next/headers'
 import { createClient } from '@/lib/supabase/server'
+import { createClient as createServiceClient } from '@supabase/supabase-js'
 import { formatFollowers, regionLabel, tierLabel } from '@/lib/mock-data'
 import { MetricsGrid } from '@/components/creator/MetricsGrid'
 import { CollabTimeline } from '@/components/creator/CollabTimeline'
@@ -75,7 +76,24 @@ export default async function CreatorPage({ params }: CreatorPageProps) {
   }))
 
   const cookieStore = await cookies()
-  const isUnlocked = cookieStore.get(`unlocked_${creator.id}`)?.value === '1'
+  let isUnlocked = cookieStore.get(`unlocked_${creator.id}`)?.value === '1'
+
+  if (!isUnlocked) {
+    const deviceToken = cookieStore.get('crp_device')?.value
+    if (deviceToken) {
+      const sb = createServiceClient(
+        process.env.NEXT_PUBLIC_SUPABASE_URL!,
+        process.env.SUPABASE_SERVICE_ROLE_KEY!
+      )
+      const { data } = await sb
+        .from('creator_unlocks')
+        .select('id')
+        .eq('device_token', deviceToken)
+        .eq('creator_id', creator.id)
+        .maybeSingle()
+      if (data) isUnlocked = true
+    }
+  }
 
   const freeCollabs = isUnlocked ? allCollabs : allCollabs.slice(0, FREE_COLLAB_LIMIT)
   const hiddenCount = isUnlocked ? 0 : Math.max(0, allCollabs.length - FREE_COLLAB_LIMIT)
