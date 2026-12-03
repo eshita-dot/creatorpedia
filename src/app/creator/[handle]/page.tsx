@@ -80,18 +80,30 @@ export default async function CreatorPage({ params }: CreatorPageProps) {
 
   if (!isUnlocked) {
     const deviceToken = cookieStore.get('crp_device')?.value
-    if (deviceToken) {
+    const email = cookieStore.get('crp_email')?.value
+    if (deviceToken || email) {
       const sb = createServiceClient(
         process.env.NEXT_PUBLIC_SUPABASE_URL!,
         process.env.SUPABASE_SERVICE_ROLE_KEY!
       )
-      const { data } = await sb
-        .from('creator_unlocks')
-        .select('id')
-        .eq('device_token', deviceToken)
-        .eq('creator_id', creator.id)
-        .maybeSingle()
-      if (data) isUnlocked = true
+      if (deviceToken) {
+        const { data } = await sb
+          .from('creator_unlocks')
+          .select('id')
+          .eq('device_token', deviceToken)
+          .eq('creator_id', creator.id)
+          .maybeSingle()
+        if (data) isUnlocked = true
+      }
+      if (!isUnlocked && email) {
+        const { data } = await sb
+          .from('creator_unlocks')
+          .select('id')
+          .eq('email', email)
+          .eq('creator_id', creator.id)
+          .maybeSingle()
+        if (data) isUnlocked = true
+      }
     }
   }
 

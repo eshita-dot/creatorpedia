@@ -31,10 +31,13 @@ function loadRazorpayScript(): Promise<void> {
 }
 
 export function PaywallGate({ hiddenCount, creatorName, creatorId }: PaywallGateProps) {
+  const [email, setEmail] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  async function handleUnlock() {
+  async function handleUnlock(e: React.FormEvent) {
+    e.preventDefault()
+    if (!email.trim()) return
     setLoading(true)
     setError(null)
     try {
@@ -44,14 +47,14 @@ export function PaywallGate({ hiddenCount, creatorName, creatorId }: PaywallGate
       let orderRes = await fetch('/api/razorpay/create-order', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ creatorId }),
+        body: JSON.stringify({ creatorId, email }),
       })
       if (!orderRes.ok) {
         await new Promise((r) => setTimeout(r, 1500))
         orderRes = await fetch('/api/razorpay/create-order', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ creatorId }),
+          body: JSON.stringify({ creatorId, email }),
         })
       }
       if (!orderRes.ok) throw new Error('Failed to create order')
@@ -64,6 +67,7 @@ export function PaywallGate({ hiddenCount, creatorName, creatorId }: PaywallGate
         order_id: orderId,
         name: 'The Creatorpedia',
         description: `Unlock ${creatorName}'s full profile`,
+        prefill: { email },
         handler: async (response: {
           razorpay_order_id: string
           razorpay_payment_id: string
@@ -72,7 +76,7 @@ export function PaywallGate({ hiddenCount, creatorName, creatorId }: PaywallGate
           const verifyRes = await fetch('/api/razorpay/verify', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ ...response, creatorId }),
+            body: JSON.stringify({ ...response, creatorId, email }),
           })
           if (verifyRes.ok) {
             window.location.reload()
@@ -116,19 +120,29 @@ export function PaywallGate({ hiddenCount, creatorName, creatorId }: PaywallGate
         <p className="mb-0.5 text-sm font-semibold">
           {hiddenCount} more collab{hiddenCount !== 1 ? 's' : ''} hidden
         </p>
-        <p className="mb-4 text-xs text-muted-foreground">
+        <p className="mb-3 text-xs text-muted-foreground">
           Unlock {creatorName}&apos;s full brand history + pricing tier
         </p>
-        {error && <p className="mb-2 text-xs text-red-500">{error}</p>}
-        <button
-          onClick={handleUnlock}
-          disabled={loading}
-          className="flex items-center gap-2 rounded-lg bg-brand-600 px-5 py-2 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-70 transition-colors shadow-sm"
-        >
-          {loading && <Loader2 className="size-3.5 animate-spin" />}
-          Unlock Full Profile · ₹499
-        </button>
-        <p className="mt-2 text-[10px] text-muted-foreground">One-time payment · Instant access</p>
+        <form onSubmit={handleUnlock} className="flex w-full max-w-xs flex-col items-center gap-2 px-4">
+          <input
+            required
+            type="email"
+            value={email}
+            onChange={e => setEmail(e.target.value)}
+            placeholder="your@email.com"
+            className="w-full rounded-lg border border-border bg-background px-3 py-2 text-xs outline-none focus:border-brand-400 transition-colors"
+          />
+          {error && <p className="text-xs text-red-500">{error}</p>}
+          <button
+            type="submit"
+            disabled={loading}
+            className="flex w-full items-center justify-center gap-2 rounded-lg bg-brand-600 px-5 py-2 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-70 transition-colors shadow-sm"
+          >
+            {loading && <Loader2 className="size-3.5 animate-spin" />}
+            Unlock Full Profile · ₹499
+          </button>
+        </form>
+        <p className="mt-2 text-[10px] text-muted-foreground">One-time payment · Restore access via email anytime</p>
       </div>
     </div>
   )

@@ -11,7 +11,7 @@ const sb = createClient(
 const DEVICE_COOKIE = 'crp_device'
 
 export async function POST(req: NextRequest) {
-  const { razorpay_order_id, razorpay_payment_id, razorpay_signature, creatorId } =
+  const { razorpay_order_id, razorpay_payment_id, razorpay_signature, creatorId, email } =
     await req.json()
 
   const expectedSignature = crypto
@@ -25,6 +25,7 @@ export async function POST(req: NextRequest) {
 
   const cookieStore = await cookies()
   const deviceToken = cookieStore.get(DEVICE_COOKIE)?.value
+  const normalizedEmail = email?.trim().toLowerCase() || null
 
   if (deviceToken) {
     const { error } = await sb.from('creator_unlocks').insert({
@@ -32,8 +33,19 @@ export async function POST(req: NextRequest) {
       creator_id: creatorId,
       razorpay_order_id,
       razorpay_payment_id,
+      email: normalizedEmail,
     })
     if (error) console.error('[razorpay/verify] DB insert:', error)
+  }
+
+  if (normalizedEmail) {
+    cookieStore.set('crp_email', normalizedEmail, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+      maxAge: 60 * 60 * 24 * 730,
+      path: '/',
+    })
   }
 
   cookieStore.set(`unlocked_${creatorId}`, '1', {
