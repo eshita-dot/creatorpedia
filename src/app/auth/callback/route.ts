@@ -8,7 +8,12 @@ export async function GET(request: NextRequest) {
 
   if (code) {
     const supabase = await createClient()
-    await supabase.auth.exchangeCodeForSession(code)
+    const { error } = await supabase.auth.exchangeCodeForSession(code)
+    if (error) {
+      const errorUrl = new URL('/auth/error', origin)
+      errorUrl.searchParams.set('message', 'Your magic link has expired or is invalid. Please request a new one.')
+      return NextResponse.redirect(errorUrl.toString())
+    }
   }
 
   return NextResponse.redirect(`${origin}${next}`)

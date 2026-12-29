@@ -23,8 +23,9 @@ export function ExportButton({ rows, brandNames }: ExportButtonProps) {
     const dateHeaders = brandNames.map(n => `${n} (last collab)`)
     const confirmedHeaders = brandNames.map(n => `${n} (confirmed paid)`)
     const headers = ['Creator', 'Handle', 'Platform', 'Tier', 'Max Followers', ...brandNames, ...dateHeaders, ...confirmedHeaders, 'Overlap Count']
+    const csvEscape = (s: string) => `"${s.replace(/"/g, '""')}"`
     const lines = rows.map(r => [
-      `"${r.name}"`,
+      csvEscape(r.name),
       r.handle,
       r.platform,
       r.tier,

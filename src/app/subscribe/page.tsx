@@ -84,7 +84,6 @@ export default function SubscribePage() {
       },
     })
     rzp.open()
-    setState('idle')
   }
 
   if (state === 'success') {

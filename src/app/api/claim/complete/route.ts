@@ -8,9 +8,21 @@ export async function POST(req: NextRequest) {
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
   const body = await req.json()
-  const { handle, ...updates } = body
+  const { handle } = body
 
   if (!handle) return NextResponse.json({ error: 'Handle required' }, { status: 400 })
+
+  const ALLOWED_FIELDS = [
+    'contact_email', 'instagram_handle',
+    'rate_reel_min', 'rate_reel_max',
+    'rate_youtube_min', 'rate_youtube_max',
+    'rate_story_min', 'rate_story_max',
+    'available_for_collabs', 'preferred_deal_types',
+  ] as const
+  const updates: Record<string, unknown> = {}
+  for (const field of ALLOWED_FIELDS) {
+    if (field in body) updates[field] = body[field]
+  }
 
   const { data: creator } = await supabase
     .from('creators')

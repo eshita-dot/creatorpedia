@@ -6,7 +6,7 @@ import { Search, SlidersHorizontal, ChevronDown, ChevronUp, X } from 'lucide-rea
 
 const CATEGORIES = [
   'beauty', 'fashion', 'finance', 'food', 'fitness',
-  'tech', 'travel', 'gaming', 'entertainment', 'lifestyle', 'parenting',
+  'tech', 'travel', 'gaming', 'entertainment', 'lifestyle', 'parenting', 'automobile',
 ]
 const REGIONS = [
   { value: 'pan-india', label: 'Pan India' },

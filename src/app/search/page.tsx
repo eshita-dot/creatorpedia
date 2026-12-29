@@ -88,10 +88,11 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
     `)
     .limit(100)
 
-  // Text search
+  // Text search — strip PostgREST-special chars before interpolation
   if (q.trim()) {
+    const sq = q.replace(/[(),]/g, '')
     query = query.or(
-      `name.ilike.%${q}%,handle.ilike.%${q}%,bio.ilike.%${q}%,category.ilike.%${q}%`
+      `name.ilike.%${sq}%,handle.ilike.%${sq}%,bio.ilike.%${sq}%,category.ilike.%${sq}%`
     )
   }
 
@@ -103,7 +104,11 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
   if (available)    query = query.eq('available_for_collabs', true)
   if (verifiedOnly) query = query.eq('verified', true)
   if (minFollowers) query = query.or(`followers_instagram.gte.${minFollowers},followers_youtube.gte.${minFollowers}`)
-  if (maxFollowers) query = query.or(`followers_instagram.lte.${maxFollowers},followers_youtube.lte.${maxFollowers}`)
+  if (maxFollowers) {
+    query = query
+      .or(`followers_instagram.is.null,followers_instagram.lte.${maxFollowers}`)
+      .or(`followers_youtube.is.null,followers_youtube.lte.${maxFollowers}`)
+  }
   if (minEr)        query = query.gte('avg_engagement_rate', Number(minEr))
 
   if (platform && platform !== 'both') {

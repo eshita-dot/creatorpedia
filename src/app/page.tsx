@@ -9,12 +9,19 @@ const CATEGORIES = ['Beauty', 'Fashion', 'Finance', 'Food', 'Fitness', 'Tech', '
 
 export default async function HomePage() {
   const supabase = await createClient()
-  const [{ count: creatorCount }, { count: collabCount }, { count: brandCount }] =
-    await Promise.all([
+  let creatorCount = 0, collabCount = 0, brandCount = 0
+  try {
+    const [c, col, b] = await Promise.all([
       supabase.from('creators').select('*', { count: 'exact', head: true }),
       supabase.from('collaborations').select('*', { count: 'exact', head: true }),
       supabase.from('brands').select('*', { count: 'exact', head: true }),
     ])
+    creatorCount = c.count ?? 0
+    collabCount  = col.count ?? 0
+    brandCount   = b.count ?? 0
+  } catch {
+    // stats unavailable — show zeros
+  }
 
   return (
     <div className="flex flex-col">
@@ -72,9 +79,9 @@ export default async function HomePage() {
       <section className="border-y border-border bg-muted/20">
         <div className="mx-auto grid max-w-3xl grid-cols-3 divide-x divide-border">
           {[
-            { label: 'Creators indexed', value: (creatorCount ?? 0).toLocaleString('en-IN') },
-            { label: 'Brand collabs tracked', value: (collabCount ?? 0).toLocaleString('en-IN') },
-            { label: 'Indian brands', value: (brandCount ?? 0).toLocaleString('en-IN') },
+            { label: 'Creators indexed', value: creatorCount.toLocaleString('en-IN') },
+            { label: 'Brand collabs tracked', value: collabCount.toLocaleString('en-IN') },
+            { label: 'Indian brands', value: brandCount.toLocaleString('en-IN') },
           ].map((s) => (
             <div key={s.label} className="flex flex-col items-center py-6 px-4">
               <span className="text-2xl font-bold text-brand-600">{s.value}</span>

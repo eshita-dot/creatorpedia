@@ -2,12 +2,20 @@ export const dynamic = 'force-dynamic'
 
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
+import { cookies } from 'next/headers'
 import {
   ArrowLeft,
   CheckCircle2,
   MapPin,
   Languages,
 } from 'lucide-react'
+import { createClient } from '@/lib/supabase/server'
+import { createClient as createServiceClient } from '@supabase/supabase-js'
+import { formatFollowers, regionLabel, tierLabel } from '@/lib/mock-data'
+import { MetricsGrid } from '@/components/creator/MetricsGrid'
+import { CollabTimeline } from '@/components/creator/CollabTimeline'
+import { PaywallGate } from '@/components/creator/PaywallGate'
+import type { Creator, Collaboration, Brand } from '@/types'
 
 function IgIcon() {
   return (
@@ -24,15 +32,6 @@ function YtIcon() {
     </svg>
   )
 }
-
-import { cookies } from 'next/headers'
-import { createClient } from '@/lib/supabase/server'
-import { createClient as createServiceClient } from '@supabase/supabase-js'
-import { formatFollowers, regionLabel, tierLabel } from '@/lib/mock-data'
-import { MetricsGrid } from '@/components/creator/MetricsGrid'
-import { CollabTimeline } from '@/components/creator/CollabTimeline'
-import { PaywallGate } from '@/components/creator/PaywallGate'
-import type { Creator, Collaboration, Brand } from '@/types'
 
 const FREE_COLLAB_LIMIT = 3
 

@@ -31,6 +31,7 @@ const SOURCE_LABELS: Record<string, string> = {
   youtube_api: 'YouTube API',
   creator_verified: 'Creator Verified',
   brand_submission: 'Brand Submitted',
+  instagram_post: 'Instagram',
 }
 
 function formatDate(dateStr: string): string {
