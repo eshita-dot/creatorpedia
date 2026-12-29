@@ -142,3 +142,11 @@
     @apply font-sans;
   }
 }
+
+/* Hide Netlify-injected widgets (identity, deploy previews) */
+#netlify-floating-widget,
+#netlify-identity-widget-container,
+.netlify-floating-widget,
+[data-netlify-deploy-id] {
+  display: none !important;
+}

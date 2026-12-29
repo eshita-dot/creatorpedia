@@ -1,5 +1,6 @@
 export const dynamic = 'force-dynamic'
 
+import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
 import { ArrowLeft } from 'lucide-react'
@@ -50,15 +51,46 @@ type CreatorWithBrandCollabs = Creator & {
 
 const FREE_CREATORS = 3
 
+export async function generateMetadata({ params }: BrandPageProps): Promise<Metadata> {
+  const { name: rawSlug } = await params
+  const decoded = rawSlug.replace(/-and-/g, ' & ').replace(/-/g, ' ')
+  const brandName = decoded.replace(/\b\w/g, c => c.toUpperCase())
+  return {
+    title: `${brandName} Influencer Collabs — The Creatorpedia`,
+    description: `See all Indian creators ${brandName} has worked with. Tier mix, deal types, and full collaboration history.`,
+  }
+}
+
 export default async function BrandPage({ params }: BrandPageProps) {
   const { name: rawSlug } = await params
-  const searchTerm = rawSlug.replace(/-/g, ' ')
   const [supabase, subscribed] = await Promise.all([createClient(), isSubscribed()])
 
-  const { data: brandRows } = await supabase
-    .from('brands')
-    .select('*')
-    .ilike('name', `%${searchTerm}%`)
+  // Try multiple search strategies to handle symbols (H&M, Dot & Key, L'Oréal, etc.)
+  const searchTerm = rawSlug.replace(/-/g, ' ')
+  // Also try with & restored (e.g. "h and m" → "h&m")
+  const searchTermAmp = rawSlug.replace(/-and-/g, '&').replace(/-/g, ' ')
+  const searchTermRaw = rawSlug.replace(/-/g, '')
+
+  let brandRows: { id: string; name: string; logo_url?: string; category: string; is_d2c: boolean }[] | null = null
+
+  // Try exact-ish match first
+  const { data: exact } = await supabase.from('brands').select('*').ilike('name', `%${searchTerm}%`)
+  if (exact?.length) {
+    brandRows = exact
+  } else {
+    // Try with & restored
+    const { data: withAmp } = await supabase.from('brands').select('*').ilike('name', `%${searchTermAmp}%`)
+    if (withAmp?.length) {
+      brandRows = withAmp
+    } else {
+      // Last resort: match significant words individually (strips hyphens)
+      const words = searchTermRaw.match(/[a-z0-9]{3,}/gi) ?? []
+      if (words.length) {
+        const { data: fuzzy } = await supabase.from('brands').select('*').ilike('name', `%${words[0]}%`)
+        brandRows = fuzzy ?? []
+      }
+    }
+  }
 
   if (!brandRows?.length) notFound()
 
@@ -71,6 +103,7 @@ export default async function BrandPage({ params }: BrandPageProps) {
     .select('*, creators (*)')
     .eq('brand_id', brand.id)
     .order('collab_date', { ascending: false })
+    .range(0, 4999)
 
   if (!collabRows) notFound()
 
@@ -271,7 +304,7 @@ export default async function BrandPage({ params }: BrandPageProps) {
           </span>
         </h2>
         <span className="text-xs text-muted-foreground">
-          Sourced from ASCI disclosures + YouTube API
+          Sourced from public YouTube data. Paid deals marked where disclosed.
         </span>
       </div>
 
@@ -380,8 +413,8 @@ export default async function BrandPage({ params }: BrandPageProps) {
       )}
 
       <div className="mt-8 rounded-lg border border-border bg-muted/30 px-4 py-3 text-xs text-muted-foreground">
-        <strong>Data sources:</strong> ASCI-mandated public disclosures (#ad, #sponsored,
-        #collab), YouTube Data API v3, and creator-verified opt-in. We do not scrape private data.
+        <strong>Data sources:</strong> Public video titles and descriptions from YouTube Data API v3.
+        Paid deals are marked where the creator disclosed a sponsorship. We do not scrape private data.
       </div>
     </div>
   )

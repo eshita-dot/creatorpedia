@@ -1,5 +1,6 @@
 export const dynamic = 'force-dynamic'
 
+import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
 import { cookies } from 'next/headers'
@@ -39,16 +40,31 @@ interface CreatorPageProps {
   params: Promise<{ handle: string }>
 }
 
+export async function generateMetadata({ params }: CreatorPageProps): Promise<Metadata> {
+  const { handle } = await params
+  const { createClient } = await import('@/lib/supabase/server')
+  const supabase = await createClient()
+  const { data: rows } = await supabase.from('creators').select('name, category').eq('handle', handle).limit(1)
+  const c = rows?.[0]
+  if (!c) return { title: 'Creator Not Found — The Creatorpedia' }
+  return {
+    title: `${c.name} Brand Collabs — The Creatorpedia`,
+    description: `See every brand ${c.name} has worked with. Full collaboration history, deal types, and source links.`,
+  }
+}
+
 export default async function CreatorPage({ params }: CreatorPageProps) {
   const { handle } = await params
   const supabase = await createClient()
 
-  const { data: creatorRow } = await supabase
+  const { data: creatorRows } = await supabase
     .from('creators')
     .select('*')
     .eq('handle', handle)
-    .single()
+    .order('updated_at', { ascending: false })
+    .limit(1)
 
+  const creatorRow = creatorRows?.[0]
   if (!creatorRow) notFound()
 
   const { data: collabRows } = await supabase
@@ -223,7 +239,7 @@ export default async function CreatorPage({ params }: CreatorPageProps) {
             )}
           </h2>
           <span className="text-xs text-muted-foreground">
-            Sourced from ASCI disclosures + YouTube API
+            Sourced from public YouTube data. Paid deals marked where disclosed.
           </span>
         </div>
 
@@ -253,9 +269,9 @@ export default async function CreatorPage({ params }: CreatorPageProps) {
 
       {/* Data notice */}
       <div className="mt-8 rounded-lg border border-border bg-muted/30 px-4 py-3 text-xs text-muted-foreground">
-        <strong>Data sources:</strong> ASCI-mandated public disclosures (#ad, #sponsored, #collab),
-        YouTube Data API v3, and creator-verified opt-in via OAuth. We do not scrape private
-        data. See our{' '}
+        <strong>Data sources:</strong> Public video titles and descriptions from YouTube Data API v3.
+        Paid deals are marked where the creator disclosed a sponsorship. We do not scrape private data.
+        See our{' '}
         <Link href="/legal" className="underline hover:text-foreground">
           data policy
         </Link>

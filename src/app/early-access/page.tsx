@@ -61,12 +61,13 @@ export default function EarlyAccessPage() {
           Early Access · 10 spots only
         </span>
         <h1 className="mt-5 text-4xl font-bold tracking-tight sm:text-5xl leading-tight">
-          Every Indian creator.{' '}
-          <span className="text-brand-600">Every brand deal.</span>
+          See which brands{' '}
+          <span className="text-brand-600">India&apos;s creators</span>{' '}
+          work with.
         </h1>
         <p className="mx-auto mt-5 max-w-lg text-base text-muted-foreground leading-relaxed">
-          Search any creator and instantly see who they&apos;ve worked with,
-          what was paid, and what wasn&apos;t. Full access, unlimited lookups.
+          Confirmed paid deals and brand mentions, with links to source videos.
+          Unlimited lookups, full collaboration history.
         </p>
       </div>
 
@@ -113,7 +114,7 @@ export default function EarlyAccessPage() {
 
           <div className="mt-6 rounded-xl bg-amber-50 border border-amber-100 px-4 py-3">
             <p className="text-[11px] text-amber-700 leading-relaxed">
-              First cohort is capped at 10 spots. We review each application personally.
+              30-day access. Does not auto-renew — you decide when to renew.
             </p>
           </div>
         </div>

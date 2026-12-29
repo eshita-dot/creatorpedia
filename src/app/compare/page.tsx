@@ -1,5 +1,6 @@
 export const dynamic = 'force-dynamic'
 
+import type { Metadata } from 'next'
 import Link from 'next/link'
 import { ArrowLeft } from 'lucide-react'
 import { createClient } from '@/lib/supabase/server'
@@ -45,6 +46,17 @@ type CreatorRow = Creator & {
 }
 
 const FREE_ROWS = 2 // rows visible without subscription
+
+export async function generateMetadata({ searchParams }: ComparePageProps): Promise<Metadata> {
+  const p = await searchParams
+  const brands = (p.brands ?? '').split(',').map(s => s.trim()).filter(Boolean)
+  if (brands.length < 2) return { title: 'Brand Comparison — The Creatorpedia' }
+  const label = brands.slice(0, 2).join(' vs ')
+  return {
+    title: `${label} — Brand Comparison — The Creatorpedia`,
+    description: `Compare influencer marketing strategies for ${brands.join(', ')} on The Creatorpedia.`,
+  }
+}
 
 export default async function ComparePage({ searchParams }: ComparePageProps) {
   const [p, subscribed] = await Promise.all([searchParams, isSubscribed()])

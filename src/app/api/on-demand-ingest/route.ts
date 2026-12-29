@@ -368,6 +368,24 @@ function inferDealType(text: string): 'paid' | 'barter' | 'gifted' | 'unknown' {
   return 'unknown'
 }
 
+// Only label a brand as paid/gifted/barter if it appears near a disclosure phrase.
+// Prevents tagging every brand in a multi-brand video as "paid" when only one is the sponsor.
+function dealTypeForBrand(text: string, brandName: string, brands: string[]): 'paid' | 'barter' | 'gifted' | 'unknown' {
+  // Single brand in a disclosed video — it must be the sponsor
+  if (brands.length === 1) return inferDealType(text)
+
+  const lower = text.toLowerCase()
+  const lowerBrand = brandName.toLowerCase()
+  let pos = lower.indexOf(lowerBrand)
+  while (pos !== -1) {
+    const ctx = lower.slice(Math.max(0, pos - 150), pos + lowerBrand.length + 150)
+    const t = inferDealType(ctx)
+    if (t !== 'unknown') return t
+    pos = lower.indexOf(lowerBrand, pos + 1)
+  }
+  return 'unknown'
+}
+
 // ── YouTube API helpers ───────────────────────────────────────────────────────
 
 interface YTChannel {
@@ -411,8 +429,9 @@ async function lookupByHandle(handle: string): Promise<YTChannel | null> {
     const data = await res.json()
     const item = data.items?.[0]
     if (!item) return null
-    // Skip channels with 0 subscribers — likely a dead/secondary account (e.g., bhuvan.bam22)
-    if (!item.statistics?.subscriberCount || item.statistics.subscriberCount === '0') return null
+    // Quality gate: skip channels under 10K subscribers
+    const subCount = parseInt(item.statistics?.subscriberCount ?? '0', 10)
+    if (subCount < 10_000) return null
     const description = item.snippet.description ?? ''
     return {
       channelId: item.id,
@@ -450,6 +469,9 @@ async function searchChannel(query: string): Promise<YTChannel | null> {
     const detailData = await detailRes.json()
     const item = detailData.items?.[0]
     if (!item) return null
+    // Quality gate: skip channels under 10K subscribers
+    const subCount2 = parseInt(item.statistics?.subscriberCount ?? '0', 10)
+    if (subCount2 < 10_000) return null
     const description = item.snippet.description ?? ''
     return {
       channelId: item.id,
@@ -868,8 +890,14 @@ async function processIGCreator(igProfile: IGProfile, igPosts: IGPost[]): Promis
       ...(post.paidPartnership ? ['paid partnership'] : []),
       ...extractDisclosureTags(caption),
     ]
-    const dealType = post.paidPartnership ? 'paid' : inferDealType(caption)
-    for (const brand of brands) toIndex.push({ brand, post, tags, dealType })
+    const brandNames = brands.map(b => b.name)
+    for (const brand of brands) {
+      // paidPartnership = true means Instagram's official label — the first/only brand is the sponsor
+      const dealType = post.paidPartnership
+        ? (brands.length === 1 ? 'paid' : dealTypeForBrand(caption, brand.name, brandNames))
+        : dealTypeForBrand(caption, brand.name, brandNames)
+      toIndex.push({ brand, post, tags, dealType })
+    }
   }
 
   if (creatorId && toIndex.length > 0) {
@@ -936,8 +964,8 @@ export async function POST(req: NextRequest) {
     // 3. Fall back to YouTube channel search (100 quota units)
     if (!channel) {
       const found = await searchChannel(q)
-      // Discard micro-channels from search noise (< 1000 subs is not a creator)
-      if (found && parseInt(found.subscriberCount || '0', 10) >= 1000) {
+      // Quality gate: skip channels under 10K subscribers
+      if (found && parseInt(found.subscriberCount || '0', 10) >= 10_000) {
         channel = found
       }
     }
@@ -1021,8 +1049,11 @@ export async function POST(req: NextRequest) {
       const brands = extractBrandMentions(fullText)
       if (!brands.length) continue
       const tags = extractDisclosureTags(fullText)
-      const dealType = inferDealType(fullText)
-      for (const brand of brands) toIndexYT.push({ brand, video, tags, dealType })
+      const brandNames = brands.map(b => b.name)
+      for (const brand of brands) {
+        const dealType = dealTypeForBrand(fullText, brand.name, brandNames)
+        toIndexYT.push({ brand, video, tags, dealType })
+      }
     }
 
     let collabCount = 0
@@ -1067,8 +1098,13 @@ export async function POST(req: NextRequest) {
           ...(post.paidPartnership ? ['paid partnership'] : []),
           ...extractDisclosureTags(caption),
         ]
-        const dealType = post.paidPartnership ? 'paid' : inferDealType(caption)
-        for (const brand of brands) toIndexIG.push({ brand, post, tags, dealType })
+        const igBrandNames = brands.map(b => b.name)
+        for (const brand of brands) {
+          const dealType = post.paidPartnership
+            ? (brands.length === 1 ? 'paid' : dealTypeForBrand(caption, brand.name, igBrandNames))
+            : dealTypeForBrand(caption, brand.name, igBrandNames)
+          toIndexIG.push({ brand, post, tags, dealType })
+        }
       }
 
       if (toIndexIG.length > 0) {

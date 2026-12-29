@@ -8,6 +8,8 @@ import { LiveLookup } from '@/components/search/LiveLookup'
 import { BrandLink } from './BrandLink'
 import type { SearchResult } from '@/types'
 
+const PAGE_SIZE = 50
+
 interface SearchPageProps {
   searchParams: Promise<{
     q?: string
@@ -23,6 +25,7 @@ interface SearchPageProps {
     verified?: string
     sort?: string
     brand?: string
+    page?: string
   }>
 }
 
@@ -41,7 +44,15 @@ const TIER_COLORS: Record<string, string> = {
 
 export default async function SearchPage({ searchParams }: SearchPageProps) {
   const p = await searchParams
-  const q            = p.q            ?? ''
+  const rawQ         = p.q            ?? ''
+  // Normalise: strip @, replace & with and, strip apostrophes/accents, collapse spaces
+  const q            = rawQ
+    .replace(/^@/, '')
+    .replace(/&/g, 'and')
+    .replace(/['''`]/g, '')
+    .normalize('NFD').replace(/[̀-ͯ]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
   const category     = p.category     ?? ''
   const platform     = p.platform     ?? ''
   const region       = p.region       ?? ''
@@ -54,6 +65,69 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
   const verifiedOnly = p.verified  === '1'
   const sort         = p.sort         ?? ''
   const brand        = p.brand        ?? ''
+  const page         = Math.max(1, parseInt(p.page ?? '1', 10))
+
+  // Plain-language query extraction — only when no explicit filter is set
+  const CATEGORY_KEYWORDS: Record<string, string> = {
+    beauty: 'beauty', skincare: 'beauty', makeup: 'beauty', cosmetics: 'beauty',
+    fashion: 'fashion', style: 'fashion', clothing: 'fashion', outfit: 'fashion',
+    finance: 'finance', financial: 'finance', investing: 'finance', investment: 'finance', money: 'finance', stock: 'finance',
+    food: 'food', cooking: 'food', recipe: 'food', chef: 'food', baking: 'food', cuisine: 'food',
+    fitness: 'fitness', gym: 'fitness', workout: 'fitness', yoga: 'fitness', health: 'fitness',
+    tech: 'tech', technology: 'tech', gadget: 'tech', gadgets: 'tech', review: 'tech', coding: 'tech',
+    travel: 'travel', travelling: 'travel', traveling: 'travel', vlog: 'travel', vlogs: 'travel',
+    gaming: 'gaming', gamer: 'gaming', gameplay: 'gaming', esports: 'gaming',
+    entertainment: 'entertainment', comedy: 'entertainment', memes: 'entertainment',
+    lifestyle: 'lifestyle', daily: 'lifestyle',
+    parenting: 'parenting', mom: 'parenting', dad: 'parenting', baby: 'parenting', kids: 'parenting',
+    automobile: 'automobile', cars: 'automobile', car: 'automobile', bikes: 'automobile', bike: 'automobile', auto: 'automobile',
+  }
+  const LANGUAGE_KEYWORDS: Record<string, string> = {
+    hindi: 'Hindi', english: 'English', tamil: 'Tamil', telugu: 'Telugu',
+    kannada: 'Kannada', bengali: 'Bengali', marathi: 'Marathi',
+    gujarati: 'Gujarati', punjabi: 'Punjabi', malayalam: 'Malayalam',
+  }
+  const TIER_KEYWORDS: Record<string, string> = {
+    nano: 'nano', micro: 'micro', 'mid-tier': 'mid', 'mid tier': 'mid',
+    macro: 'macro', mega: 'mega',
+    small: 'micro', big: 'macro', large: 'macro', huge: 'mega',
+  }
+  const PLATFORM_KEYWORDS: Record<string, string> = {
+    instagram: 'instagram', ig: 'instagram', reels: 'instagram', reel: 'instagram',
+    youtube: 'youtube', yt: 'youtube', youtuber: 'youtube',
+  }
+
+  let effectiveCategory = category
+  let effectiveLanguage = language
+  let effectiveTier     = tier
+  let effectivePlatform = platform
+  let textQ = q
+
+  if (q.trim()) {
+    const tokens = q.toLowerCase().split(/\s+/)
+    for (const token of tokens) {
+      if (!effectiveCategory && CATEGORY_KEYWORDS[token]) {
+        effectiveCategory = CATEGORY_KEYWORDS[token]
+        textQ = textQ.replace(new RegExp(`\\b${token}\\b`, 'i'), '').trim()
+      }
+      if (!effectiveLanguage && LANGUAGE_KEYWORDS[token]) {
+        effectiveLanguage = LANGUAGE_KEYWORDS[token]
+        textQ = textQ.replace(new RegExp(`\\b${token}\\b`, 'i'), '').trim()
+      }
+      if (!effectiveTier && TIER_KEYWORDS[token]) {
+        effectiveTier = TIER_KEYWORDS[token]
+        textQ = textQ.replace(new RegExp(`\\b${token}\\b`, 'i'), '').trim()
+      }
+      if (!effectivePlatform && PLATFORM_KEYWORDS[token]) {
+        effectivePlatform = PLATFORM_KEYWORDS[token]
+        textQ = textQ.replace(new RegExp(`\\b${token}\\b`, 'i'), '').trim()
+      }
+    }
+    // Strip filler words left over after extraction
+    textQ = textQ
+      .replace(/\b(creators?|influencers?|youtubers?|instagrammers?|in|for|on|with|who|from|and|the|a|an|are|is)\b/gi, '')
+      .replace(/\s+/g, ' ').trim()
+  }
 
   const supabase = await createClient()
 
@@ -79,41 +153,41 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
     }
   }
 
-  // Build main query
+  // Build main query with pagination
   let query = supabase
     .from('creators')
     .select(`
       *,
       collaborations ( id, brands ( name ) )
     `)
-    .limit(100)
+    .range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1)
 
   // Text search — strip PostgREST-special chars before interpolation
-  if (q.trim()) {
-    const sq = q.replace(/[(),]/g, '')
+  if (textQ.trim()) {
+    const sq = textQ.replace(/[(),]/g, '')
     query = query.or(
       `name.ilike.%${sq}%,handle.ilike.%${sq}%,bio.ilike.%${sq}%,category.ilike.%${sq}%`
     )
   }
 
-  // Filters
-  if (category)     query = query.eq('category', category)
-  if (tier)         query = query.eq('pricing_tier', tier)
-  if (region)       query = query.eq('region', region)
-  if (language)     query = query.contains('languages', [language])
-  if (available)    query = query.eq('available_for_collabs', true)
-  if (verifiedOnly) query = query.eq('verified', true)
-  if (minFollowers) query = query.or(`followers_instagram.gte.${minFollowers},followers_youtube.gte.${minFollowers}`)
+  // Filters (use effective* which may have been extracted from plain-language query)
+  if (effectiveCategory)     query = query.eq('category', effectiveCategory)
+  if (effectiveTier)         query = query.eq('pricing_tier', effectiveTier)
+  if (region)                query = query.eq('region', region)
+  if (effectiveLanguage)     query = query.contains('languages', [effectiveLanguage])
+  if (available)             query = query.eq('available_for_collabs', true)
+  if (verifiedOnly)          query = query.eq('verified', true)
+  if (minFollowers)          query = query.or(`followers_instagram.gte.${minFollowers},followers_youtube.gte.${minFollowers}`)
   if (maxFollowers) {
     query = query
       .or(`followers_instagram.is.null,followers_instagram.lte.${maxFollowers}`)
       .or(`followers_youtube.is.null,followers_youtube.lte.${maxFollowers}`)
   }
-  if (minEr)        query = query.gte('avg_engagement_rate', Number(minEr))
+  if (minEr)                 query = query.gte('avg_engagement_rate', Number(minEr))
 
-  if (platform && platform !== 'both') {
-    query = query.or(`platform.eq.${platform},platform.eq.both`)
-  } else if (platform === 'both') {
+  if (effectivePlatform && effectivePlatform !== 'both') {
+    query = query.or(`platform.eq.${effectivePlatform},platform.eq.both`)
+  } else if (effectivePlatform === 'both') {
     query = query.eq('platform', 'both')
   }
 
@@ -121,7 +195,7 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
   if (brandCreatorIds !== null) {
     if (brandCreatorIds.length === 0) {
       // No creators match — skip DB call and return empty
-      return renderPage([], q, { category, platform, region, tier, language, minFollowers, maxFollowers, minEr, available, verified: verifiedOnly, sort, brand })
+      return renderPage([], q, { category, platform, region, tier, language, minFollowers, maxFollowers, minEr, available, verified: verifiedOnly, sort, brand }, page)
     }
     query = query.in('id', brandCreatorIds)
   }
@@ -167,9 +241,9 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
     )
   }
 
-  // If no creator results, check if the query matches a brand — show a suggestion
+  // Check if the query matches a brand — show a banner even when creator results exist
   let brandSuggestion: { name: string; slug: string } | null = null
-  if (q.trim() && results.length === 0) {
+  if (q.trim()) {
     const { data: matchedBrand } = await supabase
       .from('brands')
       .select('name')
@@ -179,12 +253,40 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
     if (matchedBrand) {
       brandSuggestion = {
         name: matchedBrand.name,
-        slug: matchedBrand.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''),
+        slug: matchedBrand.name
+          .normalize('NFD').replace(/[̀-ͯ]/g, '')
+          .toLowerCase()
+          .replace(/&/g, 'and')
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-|-$/g, ''),
       }
     }
   }
 
-  return renderPage(results, q, { category, platform, region, tier, language, minFollowers, maxFollowers, minEr, available, verified: verifiedOnly, sort, brand }, brandSuggestion)
+  return renderPage(results, q, { category, platform, region, tier, language, minFollowers, maxFollowers, minEr, available, verified: verifiedOnly, sort, brand }, page, brandSuggestion)
+}
+
+function buildPageUrl(
+  q: string,
+  filters: { category: string; platform: string; region: string; tier: string; language: string; minFollowers: string; maxFollowers: string; minEr: string; available: boolean; verified: boolean; sort: string; brand: string },
+  page: number
+): string {
+  const params = new URLSearchParams()
+  if (q)                    params.set('q', q)
+  if (filters.category)     params.set('category', filters.category)
+  if (filters.platform)     params.set('platform', filters.platform)
+  if (filters.region)       params.set('region', filters.region)
+  if (filters.tier)         params.set('tier', filters.tier)
+  if (filters.language)     params.set('language', filters.language)
+  if (filters.minFollowers) params.set('min_followers', filters.minFollowers)
+  if (filters.maxFollowers) params.set('max_followers', filters.maxFollowers)
+  if (filters.minEr)        params.set('min_er', filters.minEr)
+  if (filters.available)    params.set('available', '1')
+  if (filters.verified)     params.set('verified', '1')
+  if (filters.sort)         params.set('sort', filters.sort)
+  if (filters.brand)        params.set('brand', filters.brand)
+  if (page > 1)             params.set('page', String(page))
+  return `/search?${params.toString()}`
 }
 
 function renderPage(
@@ -195,20 +297,39 @@ function renderPage(
     language: string; minFollowers: string; maxFollowers: string; minEr: string
     available: boolean; verified: boolean; sort: string; brand: string
   },
+  page: number = 1,
   brandSuggestion: { name: string; slug: string } | null = null
 ) {
   const hasFilters = Object.entries(filters).some(([k, v]) =>
     k !== 'sort' ? Boolean(v) : Boolean(v)
   )
+  const hasMore = results.length === PAGE_SIZE
+  const prevPage = page > 1 ? page - 1 : null
+  const nextPage = hasMore ? page + 1 : null
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
       <SearchFiltersPanel q={q} {...filters} />
 
+      {/* Brand banner — shown whenever query matches a brand */}
+      {brandSuggestion && results.length > 0 && (
+        <Link
+          href={`/brand/${brandSuggestion.slug}`}
+          className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-brand-200 bg-brand-50 px-4 py-3 text-sm hover:border-brand-400 hover:bg-brand-100 transition-all dark:border-brand-800 dark:bg-brand-950/30"
+        >
+          <span className="text-muted-foreground">
+            Looking for <span className="font-semibold text-foreground">{brandSuggestion.name}</span> the brand?
+          </span>
+          <span className="shrink-0 font-semibold text-brand-600 hover:underline">
+            View brand intelligence →
+          </span>
+        </Link>
+      )}
+
       {/* Results summary */}
       <p className="mb-4 text-sm text-muted-foreground">
         {results.length > 0
-          ? `${results.length} creator${results.length !== 1 ? 's' : ''} found${q ? ` for "${q}"` : ''}${results.length === 100 ? ' (showing top 100)' : ''}`
+          ? `${hasMore ? `${PAGE_SIZE}+` : results.length} creator${results.length !== 1 ? 's' : ''}${q ? ` for "${q}"` : ''}${page > 1 ? ` — page ${page}` : ''}`
           : `No creators found${q ? ` for "${q}"` : ''}${hasFilters ? '. Try removing some filters.' : ''}`}
       </p>
 
@@ -290,7 +411,7 @@ function renderPage(
                 )}
                 {creator.collab_count > 0 && (
                   <span>
-                    <span className="font-semibold text-foreground">{creator.collab_count}</span> collabs
+                    <span className="font-semibold text-foreground">{creator.collab_count}</span> {creator.collab_count === 1 ? 'collab' : 'collabs'}
                   </span>
                 )}
               </div>
@@ -338,7 +459,7 @@ function renderPage(
                   )}
                 </div>
                 <span className="shrink-0 text-[10px] text-brand-600 group-hover:underline">
-                  Deep Scan →
+                  View profile →
                 </span>
               </div>
             </Link>
@@ -374,7 +495,34 @@ function renderPage(
           )}
         </div>
       )}
-      {q && !brandSuggestion && (results.length === 0 || results.every(r => r.platform === 'youtube')) && <LiveLookup query={q} />}
+      {/* Pagination */}
+      {(prevPage || nextPage) && (
+        <div className="mt-8 flex items-center justify-center gap-3">
+          {prevPage ? (
+            <Link
+              href={buildPageUrl(q, filters, prevPage)}
+              className="rounded-lg border border-border bg-card px-4 py-2 text-sm font-medium hover:bg-muted transition-colors"
+            >
+              ← Previous
+            </Link>
+          ) : (
+            <span className="invisible px-4 py-2 text-sm">← Previous</span>
+          )}
+          <span className="text-sm text-muted-foreground">Page {page}</span>
+          {nextPage ? (
+            <Link
+              href={buildPageUrl(q, filters, nextPage)}
+              className="rounded-lg border border-border bg-card px-4 py-2 text-sm font-medium hover:bg-muted transition-colors"
+            >
+              Next →
+            </Link>
+          ) : (
+            <span className="invisible px-4 py-2 text-sm">Next →</span>
+          )}
+        </div>
+      )}
+
+      {q && (results.length === 0 || results.every(r => r.platform === 'youtube')) && <LiveLookup query={q} />}
     </div>
   )
 }

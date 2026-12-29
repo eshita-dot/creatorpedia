@@ -138,21 +138,23 @@ export function SearchFiltersPanel(props: FilterProps) {
         <button
           type="button"
           onClick={() => push({})}
-          className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700 transition-colors"
+          className="shrink-0 rounded-lg bg-brand-600 px-3 py-2 text-sm font-semibold text-white hover:bg-brand-700 transition-colors sm:px-4"
+          aria-label="Search"
         >
-          Search
+          <span className="hidden sm:inline">Search</span>
+          <Search className="size-4 sm:hidden" />
         </button>
         <button
           type="button"
           onClick={() => setOpen(o => !o)}
-          className={`flex items-center gap-1.5 rounded-lg border px-3 py-2 text-sm font-medium transition-colors ${
+          className={`shrink-0 flex items-center gap-1 rounded-lg border px-2.5 py-2 text-sm font-medium transition-colors sm:gap-1.5 sm:px-3 ${
             open
               ? 'border-brand-500 bg-brand-50 text-brand-700 dark:bg-brand-950/40 dark:text-brand-400'
               : 'border-border hover:border-brand-300 text-foreground'
           }`}
         >
           <SlidersHorizontal className="size-3.5" />
-          Filters
+          <span className="hidden sm:inline">Filters</span>
           {activeCount > 0 && (
             <span className="rounded-full bg-brand-600 px-1.5 py-0.5 text-[10px] font-semibold text-white leading-none">
               {activeCount}

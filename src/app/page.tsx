@@ -31,13 +31,14 @@ export default async function HomePage() {
         <div className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_80%_60%_at_50%_-10%,rgba(124,58,237,0.08),transparent)]" />
 
         <h1 className="mb-5 max-w-3xl text-4xl font-extrabold tracking-tight sm:text-5xl lg:text-6xl leading-[1.1]">
-          Every Indian creator.{' '}
-          <span className="text-brand-600">Every brand deal.</span>
+          See which brands{' '}
+          <span className="text-brand-600">India&apos;s creators</span>{' '}
+          work with.
         </h1>
 
         <p className="mb-10 max-w-lg text-base text-muted-foreground sm:text-lg leading-relaxed">
-          Search any creator and instantly see who they&apos;ve worked with,
-          what was paid, and what wasn&apos;t.
+          Confirmed paid deals and brand mentions, with links to the source video.
+          Built for D2C brands, agencies, and performance marketers.
         </p>
 
         {/* Search */}
@@ -147,7 +148,10 @@ export default async function HomePage() {
         <div className="mx-auto flex max-w-3xl flex-col items-center gap-4 px-4 py-14 text-center sm:flex-row sm:justify-between sm:text-left">
           <div>
             <p className="text-base font-semibold">Want full access?</p>
-            <p className="mt-1 text-sm text-muted-foreground">Early access open to 10 agencies. ₹1,499/month.</p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Early access open to agencies.{' '}
+              <Link href="/pricing" className="underline hover:text-foreground">See pricing →</Link>
+            </p>
           </div>
           <Link
             href="/early-access"

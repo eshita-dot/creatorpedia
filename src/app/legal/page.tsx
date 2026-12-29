@@ -16,7 +16,7 @@ export default function LegalPage() {
             Creatorpedia indexes publicly available creator data from two sources:
           </p>
           <ul className="mt-2 list-disc space-y-1 pl-5">
-            <li><strong>YouTube Data API v3</strong> — video titles, descriptions, and channel metadata for creators who have published content with ASCI-mandated disclosure hashtags (#ad, #sponsored, #collab, #gifted).</li>
+            <li><strong>YouTube Data API v3</strong> — public video titles, descriptions, and channel metadata. We collect this for all public videos, not only those with disclosure hashtags. Where a creator has disclosed a paid sponsorship (e.g. #ad, #sponsored), we mark the deal accordingly. Most indexed collaborations do not carry a disclosure tag and are recorded as unconfirmed brand mentions.</li>
             <li><strong>Creator opt-in via OAuth</strong> — creators who claim their profile can connect their Instagram Business or Creator account to share verified metrics directly.</li>
           </ul>
           <p className="mt-2">

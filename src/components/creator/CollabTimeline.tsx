@@ -5,7 +5,12 @@ import { ExternalLink, Tag } from 'lucide-react'
 import type { Collaboration } from '@/types'
 
 function brandSlug(name: string): string {
-  return name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+  return name
+    .normalize('NFD').replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/&/g, 'and')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '')
 }
 
 interface CollabTimelineProps {
