@@ -25,9 +25,7 @@ const INDIAN_BRANDS: Record<string, { category: string; is_d2c: boolean }> = {
   Minimalist: { category: 'D2C Skincare', is_d2c: true },
   mCaffeine: { category: 'D2C Skincare', is_d2c: true },
   'Sugar Cosmetics': { category: 'D2C Makeup', is_d2c: true },
-  SUGAR: { category: 'D2C Makeup', is_d2c: true },
   Mamaearth: { category: 'D2C Personal Care', is_d2c: true },
-  'Wow Skin Science': { category: 'D2C Skincare', is_d2c: true },
   'WOW Skin Science': { category: 'D2C Skincare', is_d2c: true },
   Plum: { category: 'D2C Skincare', is_d2c: true },
   'Dot & Key': { category: 'D2C Skincare', is_d2c: true },
@@ -202,7 +200,6 @@ const INDIAN_BRANDS: Record<string, { category: string; is_d2c: boolean }> = {
   // OTT Platforms
   Netflix: { category: 'OTT', is_d2c: false },
   'Amazon Prime Video': { category: 'OTT', is_d2c: false },
-  'Prime Video': { category: 'OTT', is_d2c: false },
   'Disney+ Hotstar': { category: 'OTT', is_d2c: false },
   Hotstar: { category: 'OTT', is_d2c: false },
   SonyLIV: { category: 'OTT', is_d2c: false },
@@ -250,7 +247,6 @@ const INDIAN_BRANDS: Record<string, { category: string; is_d2c: boolean }> = {
   'Nat Habit': { category: 'D2C Skincare', is_d2c: true },
   'Conscious Chemist': { category: 'D2C Skincare', is_d2c: true },
   Fixderma: { category: 'D2C Skincare', is_d2c: true },
-  'Pilgrim India': { category: 'D2C Skincare', is_d2c: true },
   MyGlamm: { category: 'D2C Beauty', is_d2c: true },
   'FAE Beauty': { category: 'D2C Makeup', is_d2c: true },
   'Renée Cosmetics': { category: 'D2C Makeup', is_d2c: true },
@@ -355,9 +351,33 @@ function extractDisclosureTags(text: string): string[] {
   return [...new Set(found)]
 }
 
+// Single-word brands that are also common English words — only match their capitalized form
+// to avoid false positives ("sugar in coffee", "make some noise", "slice of cake" etc.)
+const CASE_SENSITIVE_BRANDS = new Set([
+  'SUGAR', 'Noise', 'Plum', 'Jar', 'Slice', 'Monster', 'Prestige',
+  'Nua', 'Pilgrim', 'Navi', 'Soulfull', 'Cultfit', 'Blissclub',
+])
+// These are common English words even when capitalised — require a brand-context word nearby
+const CONTEXT_REQUIRED_BRANDS = new Set(['Nothing', 'Monster', 'Prestige'])
+const BRAND_CONTEXT_RE = /(phone|tech|brand|app|collab|sponsor|gifted|partner|product|smart|watch|earphone|cosmetic|beauty|skincare|makeup)/i
+
+function escapeRe(s: string) { return s.replace(/[$()*+.?[\\\]^{|}]/g, '\\$&') }
+
 function extractBrandMentions(text: string) {
   return Object.entries(INDIAN_BRANDS)
-    .filter(([brand]) => new RegExp(`\\b${brand}\\b`, 'i').test(text))
+    .filter(([brand]) => {
+      const flags = CASE_SENSITIVE_BRANDS.has(brand) ? '' : 'i'
+      const re = new RegExp(`\\b${escapeRe(brand)}\\b`, flags)
+      if (!re.test(text)) return false
+      if (CONTEXT_REQUIRED_BRANDS.has(brand)) {
+        // Require a brand-context word within 60 chars either side of the match
+        const m = re.exec(text)
+        if (!m) return false
+        const ctx = text.slice(Math.max(0, m.index - 60), m.index + brand.length + 60)
+        return BRAND_CONTEXT_RE.test(ctx)
+      }
+      return true
+    })
     .map(([name, meta]) => ({ name, ...meta }))
 }
 
@@ -394,7 +414,26 @@ interface YTChannel {
   description: string
   subscriberCount: string
   handle: string
+  country?: string        // ISO 3166-1 alpha-2 set by creator on YouTube
   instagramHandle?: string
+}
+
+// Returns true for Indian channels, false for explicitly foreign, null for unknown.
+function isIndianChannel(channel: YTChannel): boolean | null {
+  if (channel.country === 'IN') return true
+  if (channel.country && channel.country !== 'IN') return false
+
+  // Heuristics for channels with no country set
+  const text = channel.title + ' ' + channel.description
+
+  // Any Indian-language script in the description is a strong signal
+  const INDIAN_SCRIPTS = /[ऀ-ॿঀ-৿਀-੿઀-૿଀-୿஀-௿ఀ-౿ಀ-೿ഀ-ൿ]/
+  if (INDIAN_SCRIPTS.test(text)) return true
+
+  // Indian metro / landmark mentions
+  if (/\b(mumbai|delhi|bangalore|bengaluru|chennai|hyderabad|kolkata|pune|ahmedabad|jaipur|lucknow|chandigarh|india|bharat|hindustani|desi)\b/i.test(text)) return true
+
+  return null // can't determine
 }
 
 function extractInstagramHandle(profileLinks: Array<{ url?: string }> | undefined, description: string): string | undefined {
@@ -439,6 +478,7 @@ async function lookupByHandle(handle: string): Promise<YTChannel | null> {
       description,
       subscriberCount: item.statistics.subscriberCount ?? '0',
       handle: (item.snippet.customUrl ?? item.id).replace('@', ''),
+      country: item.snippet.country ?? undefined,
       instagramHandle: extractInstagramHandle(item.brandingSettings?.channel?.profileLinks, description),
     }
   } catch {
@@ -479,6 +519,7 @@ async function searchChannel(query: string): Promise<YTChannel | null> {
       description,
       subscriberCount: item.statistics.subscriberCount ?? '0',
       handle: (item.snippet.customUrl ?? item.id).replace('@', ''),
+      country: item.snippet.country ?? undefined,
       instagramHandle: extractInstagramHandle(item.brandingSettings?.channel?.profileLinks, description),
     }
   } catch {
@@ -993,6 +1034,12 @@ export async function POST(req: NextRequest) {
     // Reject brand-owned channels — these are marketing accounts, not influencers
     if (isBrandChannel(channel.title)) {
       return NextResponse.json({ error: 'Creator not found on YouTube or Instagram' }, { status: 404 })
+    }
+
+    // India-origin gate — reject channels that are explicitly non-Indian
+    const indiaCheck = isIndianChannel(channel)
+    if (indiaCheck === false) {
+      return NextResponse.json({ error: 'Creatorpedia only indexes Indian creators' }, { status: 404 })
     }
 
     // 4. Fetch recent videos + discover Instagram handle, in parallel

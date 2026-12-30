@@ -77,7 +77,7 @@ export function LiveLookup({ query }: { query: string }) {
       {state === 'not-found' && (
         <div className="flex items-center gap-2 text-sm text-muted-foreground">
           <AlertCircle className="size-4 shrink-0" />
-          No creator with 10,000+ followers found for &ldquo;{query}&rdquo;.
+          No Indian creator with 10,000+ followers found for &ldquo;{query}&rdquo;.
         </div>
       )}
 

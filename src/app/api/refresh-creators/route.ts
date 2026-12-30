@@ -8,7 +8,7 @@ const sb = createClient(
 
 const CRON_SECRET = process.env.CRON_SECRET
 const STALE_DAYS = 7
-const BATCH_SIZE = 20
+const BATCH_SIZE = 50
 const DELAY_MS = 2000
 
 function sleep(ms: number) {

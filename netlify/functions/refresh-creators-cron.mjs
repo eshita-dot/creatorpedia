@@ -1,4 +1,4 @@
-// Netlify scheduled function — runs every Monday 3am IST (Sunday 21:30 UTC)
+// Netlify scheduled function — runs daily at 3am IST (21:30 UTC)
 // Calls the Next.js refresh endpoint to re-index stale creators
 
 export default async () => {
@@ -17,5 +17,5 @@ export default async () => {
 }
 
 export const config = {
-  schedule: '30 21 * * 0', // Every Sunday 21:30 UTC = Monday 3:00 IST
+  schedule: '30 21 * * *', // Daily 21:30 UTC = 3:00 IST next day
 }
