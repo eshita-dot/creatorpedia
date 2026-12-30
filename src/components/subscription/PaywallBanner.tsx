@@ -37,7 +37,7 @@ export function PaywallBanner({ hiddenCount, noun = 'results' }: PaywallBannerPr
             Learn more
           </Link>
         </div>
-        <p className="text-[10px] text-muted-foreground">Early access · 30-day access · Cancel anytime</p>
+        <p className="text-[10px] text-muted-foreground">Early access · 30-day access · No auto-renewal</p>
       </div>
     </div>
   )

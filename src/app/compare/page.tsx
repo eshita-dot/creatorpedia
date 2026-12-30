@@ -368,7 +368,7 @@ export default async function ComparePage({ searchParams }: ComparePageProps) {
           )}
 
           <p className="mt-4 text-xs text-muted-foreground">
-            Data sourced from ASCI-mandated disclosures (#ad, #sponsored) and YouTube API. Shared creators are highlighted.
+            Data sourced from public YouTube video disclosures (#ad, #sponsored) and YouTube API. Shared creators are highlighted.
           </p>
         </>
       )}

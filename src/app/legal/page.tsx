@@ -48,9 +48,26 @@ export default function LegalPage() {
         </section>
 
         <section>
+          <h2 className="mb-2 text-base font-semibold text-foreground">Customer data</h2>
+          <p>
+            When you purchase access, we collect the email address you provide at checkout and your
+            payment reference number (via Razorpay). We use this solely to verify and restore your
+            access. We do not store full card details. Agency names, if provided, are used only to
+            tailor your experience and are not shared with third parties.
+          </p>
+        </section>
+
+        <section>
           <h2 className="mb-2 text-base font-semibold text-foreground">Cookies &amp; tracking</h2>
           <p>
-            We use minimal cookies strictly for session management and paywall access. We do not use third-party advertising trackers.
+            We use cookies for session management and paywall access. We also use Google Analytics
+            to understand how visitors use the site (pages visited, time on site, referral source).
+            Google Analytics does not receive personally identifiable information. You can opt out
+            using the{' '}
+            <a href="https://tools.google.com/dlpage/gaoptout" target="_blank" rel="noopener noreferrer" className="text-brand-600 underline hover:text-brand-700">
+              Google Analytics opt-out browser add-on
+            </a>
+            . We do not use third-party advertising trackers.
           </p>
         </section>
 

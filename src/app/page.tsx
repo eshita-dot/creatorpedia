@@ -106,7 +106,7 @@ export default async function HomePage() {
           <div className="group flex flex-col rounded-2xl border border-border bg-card p-6 hover:border-brand-200 hover:shadow-sm transition-all">
             <h3 className="mb-2 text-sm font-semibold">Full collab history</h3>
             <p className="flex-1 text-xs leading-relaxed text-muted-foreground">
-              See every brand deal a creator has done: what was paid, what wasn&apos;t, and when. No more manual scrolling.
+              See brand collaborations from public videos: confirmed paid deals and brand mentions, with links to the source. No more manual scrolling.
             </p>
             <Link
               href="/search"

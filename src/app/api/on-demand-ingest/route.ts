@@ -357,9 +357,12 @@ const CASE_SENSITIVE_BRANDS = new Set([
   'SUGAR', 'Noise', 'Plum', 'Jar', 'Slice', 'Monster', 'Prestige',
   'Nua', 'Pilgrim', 'Navi', 'Soulfull', 'Cultfit', 'Blissclub',
 ])
-// These are common English words even when capitalised — require a brand-context word nearby
-const CONTEXT_REQUIRED_BRANDS = new Set(['Nothing', 'Monster', 'Prestige'])
-const BRAND_CONTEXT_RE = /(phone|tech|brand|app|collab|sponsor|gifted|partner|product|smart|watch|earphone|cosmetic|beauty|skincare|makeup)/i
+// Common words even when capitalised — require a brand-context word nearby
+const CONTEXT_REQUIRED_BRANDS = new Set(['Nothing', 'Monster', 'Prestige', 'Himalaya', 'Jupiter', 'Minimalist'])
+const BRAND_CONTEXT_RE = /(phone|tech|brand|app|collab|sponsor|gifted|partner|product|smart|watch|earphone|cosmetic|beauty|skincare|makeup|facewash|moisturis|shampoo|supplement|herbals|wellness|hygiene|serum|niacinamide|retinol|sunscreen|savings|neobank|banking|fintech)/i
+
+// Explicit non-sponsorship disclaimer — skip the entire video when present
+const NON_SPONSORED_RE = /#?non[_-]?sponsored|#?notsponsored|not\s+(?:a\s+)?(?:sponsored|an\s+ad|paid)|unsponsored/i
 
 function escapeRe(s: string) { return s.replace(/[$()*+.?[\\\]^{|}]/g, '\\$&') }
 
@@ -1093,6 +1096,8 @@ export async function POST(req: NextRequest) {
     const toIndexYT: YTCollab[] = []
     for (const video of videos) {
       const fullText = video.title + ' ' + video.description
+      // Skip videos where the creator explicitly disclaims sponsorship
+      if (NON_SPONSORED_RE.test(video.title)) continue
       const brands = extractBrandMentions(fullText)
       if (!brands.length) continue
       const tags = extractDisclosureTags(fullText)

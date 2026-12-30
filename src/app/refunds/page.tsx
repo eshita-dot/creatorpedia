@@ -11,6 +11,13 @@ export default function RefundsPage() {
       <div className="space-y-8 text-sm leading-relaxed text-muted-foreground">
 
         <section>
+          <p>
+            This policy applies to purchases made on The Creatorpedia, operated by Cup of Tea
+            (hello@creatorpedia.in), based in India.
+          </p>
+        </section>
+
+        <section>
           <h2 className="mb-2 text-base font-semibold text-foreground">Subscription access</h2>
           <p>
             Creatorpedia subscriptions are for a fixed 30-day period. Access begins immediately

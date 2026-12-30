@@ -42,16 +42,7 @@ export default function AboutPage() {
         <section>
           <h2 className="mb-2 text-base font-semibold text-foreground">Built by</h2>
           <p>
-            Creatorpedia is built by{' '}
-            <a
-              href="https://cupoftea.in"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-brand-600 underline hover:text-brand-700"
-            >
-              Cup of Tea
-            </a>
-            , a marketing and strategy studio based in India.
+            Creatorpedia is built by Cup of Tea, a marketing and strategy studio based in India.
           </p>
         </section>
 
